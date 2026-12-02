@@ -12,6 +12,8 @@ import { VitePWA } from 'vite-plugin-pwa';
 const apiTarget = process.env.OPENJARVIS_VITE_PROXY_TARGET
   || process.env.VITE_API_URL
   || 'http://localhost:8000';
+const apiKey = process.env.OPENJARVIS_VITE_API_KEY || '';
+const adminToken = process.env.OPENJARVIS_ADMIN_BEARER || '';
 
 export default defineConfig({
   resolve: {
@@ -74,6 +76,23 @@ export default defineConfig({
         target: apiTarget,
         changeOrigin: true,
         ws: true,
+        configure: (proxy) => {
+          if (!apiKey) return;
+          proxy.on('proxyReq', (request) => {
+            request.setHeader('Authorization', 'Bearer ' + apiKey);
+          });
+        },
+      },
+      '/assistant': {
+        target: process.env.OPENJARVIS_ASSISTANT_TARGET || 'http://localhost:3001',
+        changeOrigin: false,
+        rewrite: () => '/api/admin/assistant',
+        configure: (proxy) => {
+          proxy.on('proxyReq', (request) => {
+            request.setHeader('Origin', 'http://localhost:3001');
+            if (adminToken) request.setHeader('Authorization', 'Bearer ' + adminToken);
+          });
+        },
       },
       '/health': apiTarget,
       '/api': apiTarget,

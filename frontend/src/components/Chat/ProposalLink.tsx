@@ -23,7 +23,9 @@ export function ProposalLink({ receipt, onStatus }: {
         const response = await fetch('/assistant/proposals/' + encodeURIComponent(id), { signal: controller.signal, cache: 'no-store' });
         if (response.ok && response.headers.get('Content-Type')?.includes('application/json')) {
           const data = await response.json();
-          if (active && typeof data.status === 'string' && Object.hasOwn(states, data.status)) setStatus(data.status);
+          if (active && typeof data.status === 'string' && Object.prototype.hasOwnProperty.call(states, data.status)) {
+            setStatus(data.status);
+          }
         }
       } catch {
         // Keep the last confirmed state while the review API is unavailable.

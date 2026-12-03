@@ -192,6 +192,11 @@ export function MessageBubble({ message, isLive = false }: Props) {
             components={{
               ...autoDirComponents,
               pre: CodeBlockPre,
+              table: ({ node: _node, children, ...props }: any) => (
+                <div className="markdown-table-wrap" dir="rtl">
+                  <table {...props}>{children}</table>
+                </div>
+              ),
             }}
           >
             {cleanContent}

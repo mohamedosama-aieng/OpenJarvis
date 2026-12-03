@@ -59,6 +59,37 @@ export async function* streamChat(
   }
 }
 
+export async function* streamCafeWorkflow(
+  conversationId: string, workflowId: string, messages: ChatRequest['messages'], signal: AbortSignal,
+) {
+  const response = await fetch('/assistant', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
+    body: JSON.stringify({ agent: 'jarvis', conversationId, workflowId,
+      messages: messages.filter(({ content }) => !!content.trim()).slice(-24) }),
+  });
+  if (!response.ok || !response.body) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.error || 'تعذّر بدء التنفيذ.');
+  }
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = '';
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) return;
+      buffer += value;
+      const frames = buffer.split('\n\n');
+      buffer = frames.pop() || '';
+      for (const frame of frames) {
+        const line = frame.split('\n').find((part) => part.startsWith('data: '));
+        if (line) yield JSON.parse(line.slice(6));
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 export async function* streamResearch(
   query: string,
   model?: string,

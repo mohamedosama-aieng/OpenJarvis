@@ -8,7 +8,4 @@ export function cafeApprovalsUrl(proposalId?: string): string | undefined {
   return url.href;
 }
 
-export function cafeProposalIds(content: string): string[] {
-  const pattern = /(?:proposal_id|رقم الاقتراح)[\s:|،*_`—-]{0,20}([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})/gi;
-  return [...new Set(Array.from(content.matchAll(pattern), (match) => match[1].toLowerCase()))];
-}
+export const cafeWorkflowEnabled = !!consoleUrl && (import.meta.env.DEV || !!import.meta.env.VITE_CAFE_CONSOLE_URL);

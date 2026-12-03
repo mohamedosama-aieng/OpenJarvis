@@ -245,7 +245,7 @@ export function ChatArea() {
               // For research messages the ResearchTimeline handles its own
               // pre-content loading state — suppress the generic dots.
               const last = messages[messages.length - 1];
-              if (last?.role === 'assistant' && last.isResearch) return null;
+              if (last?.role === 'assistant' && (last.isResearch || last.showWorkflow)) return null;
               return (
                 <div className="flex justify-start mb-4">
                   <StreamingDots phase={streamState.phase} />

@@ -193,6 +193,8 @@ interface AppState {
   deleteConversation: (id: string) => void;
   loadMessages: (conversationId: string | null) => void;
   addMessage: (conversationId: string, message: ChatMessage) => void;
+  updateWorkflowMessage: (conversationId: string, messageId: string,
+    patch: Pick<ChatMessage, 'workflow' | 'proposal'>) => void;
   updateLastAssistant: (
     conversationId: string,
     content: string,
@@ -438,6 +440,19 @@ export const useAppStore = create<AppState>((set, get) => {
       } else {
         set({ conversations });
       }
+    },
+
+    updateWorkflowMessage: (conversationId, messageId, patch) => {
+      const store = loadConversations();
+      const conversation = store.conversations[conversationId];
+      const message = conversation?.messages.find(({ id }) => id === messageId);
+      if (!message) return;
+      Object.assign(message, patch);
+      saveConversations(store);
+      set((state) => ({
+        conversations: Object.values(store.conversations).sort((a, b) => b.updatedAt - a.updatedAt),
+        ...(state.activeId === conversationId && { messages: [...conversation.messages] }),
+      }));
     },
 
     updateLastAssistant: (

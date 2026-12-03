@@ -1,8 +1,9 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
-import { Send, Square, Paperclip, Search } from 'lucide-react';
+import { Send, Square, Paperclip, Search, GitBranch } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAppStore, generateId } from '../../lib/store';
-import { streamChat, streamResearch } from '../../lib/sse';
+import { streamCafeWorkflow, streamChat, streamResearch } from '../../lib/sse';
+import { cafeWorkflowEnabled } from '../../lib/cafe-approvals';
 import { fetchSavings } from '../../lib/api';
 import { listConnectors, getSyncStatus } from '../../lib/connectors-api';
 import { serializeToolCallArguments } from '../../lib/tool-call';
@@ -20,6 +21,7 @@ import type {
   ResearchSource,
   TokenUsage,
   ToolCallInfo,
+  WorkflowNode,
 } from '../../types';
 
 // While Deep Research is toggled on, poll connected sources for sync
@@ -89,6 +91,7 @@ export function InputArea() {
   const activeId = useAppStore((s) => s.activeId);
   const selectedModel = useAppStore((s) => s.selectedModel);
   const streamState = useAppStore((s) => s.streamState);
+  const [thinkingMode, setThinkingMode] = useState(() => localStorage.getItem('cafe-thinking') === 'true');
   const messages = useAppStore((s) => s.messages);
   const speechEnabled = useAppStore((s) => s.settings.speechEnabled);
   const maxTokens = useAppStore((s) => s.settings.maxTokens);
@@ -208,6 +211,7 @@ export function InputArea() {
       content: '',
       timestamp: Date.now(),
       isResearch: deepResearch || undefined,
+      showWorkflow: thinkingMode && !deepResearch && cafeWorkflowEnabled,
     };
     addMessage(convId, assistantMsg);
 
@@ -374,6 +378,31 @@ export function InputArea() {
               useAppStore.getState().setLiveEnergy(null);
             }, 1500);
             break;
+          }
+        }
+      } else if (cafeWorkflowEnabled) {
+        const nodes = new Map<string, WorkflowNode>();
+        const update = useAppStore.getState().updateWorkflowMessage;
+        try {
+          for await (const event of streamCafeWorkflow(convId, crypto.randomUUID(), apiMessages, controller.signal)) {
+            if (event.type === 'workflow') {
+              nodes.set(event.node.id, event.node);
+              update(convId, assistantMsg.id, { workflow: [...nodes.values()] });
+            } else if (event.type === 'proposal') {
+              update(convId, assistantMsg.id, { proposal: event.receipt });
+            } else if (event.type === 'delta') {
+              accumulatedContent += event.text;
+              setStreamState({ content: accumulatedContent, phase: '' });
+              updateLastAssistant(convId, accumulatedContent);
+            } else if (event.type === 'error') {
+              throw new Error(event.error);
+            }
+          }
+        } finally {
+          if (controller.signal.aborted) {
+            update(convId, assistantMsg.id, { workflow: [...nodes.values()].map((node) =>
+              node.status === 'running' || node.status === 'waiting'
+                ? { ...node, status: 'failed', result: 'أُوقفت المتابعة' } : node) });
           }
         }
       } else {
@@ -544,6 +573,7 @@ export function InputArea() {
     deepResearch,
     temperature,
     maxTokens,
+    thinkingMode,
   ]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -557,6 +587,13 @@ export function InputArea() {
     <div className="px-4 pb-4 pt-2" style={{ maxWidth: 'var(--chat-max-width)', margin: '0 auto', width: '100%' }}>
       <div className="mb-2 flex flex-col gap-1">
         <div className="flex items-center gap-2">
+          {cafeWorkflowEnabled && <button type="button" className="thinking-toggle"
+            disabled={streamState.isStreaming || deepResearch} aria-pressed={thinkingMode}
+            title="شجرة تنفيذ الوكلاء"
+            onClick={() => {
+              localStorage.setItem('cafe-thinking', String(!thinkingMode));
+              setThinkingMode(!thinkingMode);
+            }}><GitBranch size={14} /> Thinking</button>}
           <button
             type="button"
             onClick={() => setDeepResearch(!deepResearch)}

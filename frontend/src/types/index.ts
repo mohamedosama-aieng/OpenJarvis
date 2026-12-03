@@ -115,6 +115,20 @@ export interface LiveEnergyMetrics {
   duration_s: number;
 }
 
+export interface WorkflowNode {
+  id: string;
+  parent?: string;
+  title: string;
+  task: string;
+  status: 'running' | 'waiting' | 'done' | 'failed';
+  result?: string;
+}
+
+export interface ProposalReceipt {
+  proposal_id: string;
+  status: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -127,6 +141,9 @@ export interface ChatMessage {
   usage?: TokenUsage;
   telemetry?: MessageTelemetry;
   audio?: { url: string };
+  workflow?: WorkflowNode[];
+  showWorkflow?: boolean;
+  proposal?: ProposalReceipt;
 }
 
 export interface Conversation {

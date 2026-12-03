@@ -17,13 +17,16 @@ import {
   Loader2,
   ScrollText,
   Database,
+  ShieldCheck,
 } from 'lucide-react';
 import { ConversationList } from './ConversationList';
 import { useAppStore } from '../../lib/store';
+import { cafeApprovalsUrl } from '../../lib/cafe-approvals';
 
 export function Sidebar() {
   const navigate = useNavigate();
   const location = useLocation();
+  const approvalsUrl = cafeApprovalsUrl();
   const [searchQuery, setSearchQuery] = useState('');
 
   const sidebarOpen = useAppStore((s) => s.sidebarOpen);
@@ -227,6 +230,13 @@ export function Sidebar() {
                 </button>
               );
             })}
+            {approvalsUrl && (
+              <a href={approvalsUrl} target="_blank" rel="noopener noreferrer"
+                className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm"
+                style={{ color: 'var(--color-text-secondary)' }}>
+                <ShieldCheck size={16} /> موافقات المنصة
+              </a>
+            )}
           </nav>
         </div>
       </aside>

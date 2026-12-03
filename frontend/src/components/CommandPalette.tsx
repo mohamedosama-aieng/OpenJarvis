@@ -101,6 +101,8 @@ export function CommandPalette() {
   const inputRef = useRef<HTMLInputElement>(null);
 
   const models = useAppStore((s) => s.models);
+  const [refreshingModels, setRefreshingModels] = useState(false);
+  const [modelsError, setModelsError] = useState(false);
   const selectedModel = useAppStore((s) => s.selectedModel);
   const setSelectedModel = useAppStore((s) => s.setSelectedModel);
   const setModels = useAppStore((s) => s.setModels);
@@ -172,12 +174,20 @@ export function CommandPalette() {
     }
   };
 
-  const refreshModels = async () => {
+  const refreshModels = useCallback(async () => {
+    setRefreshingModels(true);
+    setModelsError(false);
     try {
       const m = await fetchModels();
       setModels(m);
-    } catch {}
-  };
+    } catch {
+      setModelsError(true);
+    } finally {
+      setRefreshingModels(false);
+    }
+  }, [setModels]);
+
+  useEffect(() => { void refreshModels(); }, [refreshModels]);
 
   const handlePull = async (modelId: string) => {
     setPulling(modelId);
@@ -358,15 +368,19 @@ export function CommandPalette() {
           {tab === 'installed' ? (
             filtered.length === 0 ? (
               <div className="px-4 py-6 text-center text-sm" style={{ color: 'var(--color-text-tertiary)' }}>
-                {models.length === 0
-                  ? 'No models available — switch to "Download" to get started'
-                  : 'No matching models'}
+                {refreshingModels ? 'Loading models…' : modelsError ? (
+                  <>
+                    <p role="status">Could not load models from OpenJarvis.</p>
+                    <button className="mt-2 underline cursor-pointer" onClick={() => void refreshModels()}>Retry</button>
+                  </>
+                ) : models.length === 0 ? 'No models available' : 'No matching models'}
               </div>
             ) : (
               (filtered as typeof models).map((model, idx) => {
                 const isActive = model.id === selectedModel;
                 const isSelected = idx === selectedIdx;
                 const isDeleting = deleting === model.id;
+                const isHosted = model.owned_by === 'litellm' || model.owned_by === 'custom-provider';
                 return (
                   <div
                     key={model.id}
@@ -379,7 +393,7 @@ export function CommandPalette() {
                       className="flex items-center gap-3 flex-1 min-w-0 text-left cursor-pointer"
                       style={{ background: 'none', border: 'none', padding: 0 }}
                     >
-                      {model.owned_by === 'litellm' ? (
+                      {isHosted ? (
                         <Cloud size={16} style={{ color: isActive ? 'var(--color-accent)' : 'var(--color-text-tertiary)' }} />
                       ) : (
                         <Cpu size={16} style={{ color: isActive ? 'var(--color-accent)' : 'var(--color-text-tertiary)' }} />
@@ -388,6 +402,9 @@ export function CommandPalette() {
                         <div className="text-sm truncate" style={{ color: isActive ? 'var(--color-accent)' : 'var(--color-text)', fontWeight: isActive ? 500 : 400 }}>
                           {model.id}
                         </div>
+                        {model.owned_by === 'custom-provider' && (
+                          <div className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>Custom provider</div>
+                        )}
                       </div>
                       {isActive && (
                         <span className="text-[10px] px-2 py-0.5 rounded-full" style={{ background: 'var(--color-accent-subtle)', color: 'var(--color-accent)' }}>
@@ -395,7 +412,7 @@ export function CommandPalette() {
                         </span>
                       )}
                     </button>
-                    {model.owned_by !== 'litellm' && (
+                    {!isHosted && (
                       <button
                         onClick={() => handleDelete(model.id)}
                         disabled={isDeleting}

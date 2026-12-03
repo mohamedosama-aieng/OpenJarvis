@@ -5,7 +5,7 @@ import rehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import 'katex/dist/katex.min.css';
-import { Copy, Check } from 'lucide-react';
+import { Copy, Check, ShieldCheck } from 'lucide-react';
 import { AudioPlayer } from './AudioPlayer';
 import { ToolCallCard } from './ToolCallCard';
 import { ResearchTimeline } from './ResearchTimeline';
@@ -14,6 +14,7 @@ import { XRayFooter } from './XRayFooter';
 import { SpeakMessageButton } from './SpeakMessageButton';
 import type { ChatMessage } from '../../types';
 import { stripThinkTags } from '../../lib/message-text';
+import { cafeApprovalsUrl, cafeProposalIds } from '../../lib/cafe-approvals';
 
 interface Props {
   message: ChatMessage;
@@ -113,6 +114,7 @@ export function MessageBubble({ message, isLive = false }: Props) {
   const isUser = message.role === 'user';
 
   const cleanContent = useMemo(() => stripThinkTags(message.content), [message.content]);
+  const proposalIds = useMemo(() => cafeProposalIds(cleanContent), [cleanContent]);
 
   // Build a ref→source lookup once per render. Memoized so the rehype plugin
   // identity stays stable until the source list actually changes.
@@ -190,6 +192,13 @@ export function MessageBubble({ message, isLive = false }: Props) {
       )}
 
       {/* Footer: copy + read aloud + x-ray */}
+      {!isLive && proposalIds.map((id) => {
+        const href = cafeApprovalsUrl(id);
+        return href && <a key={id} href={href} target="_blank" rel="noopener noreferrer"
+          className="mt-2 inline-flex items-center gap-2 text-sm" style={{ color: 'var(--color-accent)' }}>
+          <ShieldCheck size={16} /> مراجعة الاقتراح
+        </a>;
+      })}
       <div className="flex items-center gap-2 mt-1.5">
         <CopyMessageButton content={cleanContent} />
         {!isUser && !isLive && (

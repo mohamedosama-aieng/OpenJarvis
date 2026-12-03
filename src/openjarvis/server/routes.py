@@ -1186,11 +1186,13 @@ async def list_models(request: Request) -> ModelListResponse:
     engine = request.app.state.engine
     all_ids = await asyncio.to_thread(engine.list_models)
     known_models = set(all_ids)
+    gateway_owners = {"litellm", "nim", "custom-provider"}
+    owners = {model: _engine_key_for_model(engine, model) for model in known_models}
     model_ids = [
         m
         for m in all_ids
         if not is_cloud_model(m)
-        or _engine_key_for_model(engine, m) in ("litellm", "nim")
+        or owners[m] in gateway_owners
         or _local_engine_advertises(engine, m, known_models=known_models)
     ]
     if not model_ids:
@@ -1214,8 +1216,8 @@ async def list_models(request: Request) -> ModelListResponse:
             ModelObject(
                 id=mid,
                 owned_by=(
-                    _engine_key_for_model(engine, mid)
-                    if _engine_key_for_model(engine, mid) in ("litellm", "nim")
+                    owners.get(mid)
+                    if owners.get(mid) in gateway_owners
                     else "openjarvis"
                 ),
             )

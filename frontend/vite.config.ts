@@ -86,7 +86,8 @@ export default defineConfig({
       '/assistant': {
         target: process.env.OPENJARVIS_ASSISTANT_TARGET || 'http://localhost:3001',
         changeOrigin: false,
-        rewrite: () => '/api/admin/assistant',
+        rewrite: (path) => /^\/assistant\/(proposals|workflows)\//.test(path)
+          ? path.replace('/assistant/', '/api/admin/') : '/api/admin/assistant',
         configure: (proxy) => {
           proxy.on('proxyReq', (request) => {
             request.setHeader('Origin', 'http://localhost:3001');

@@ -5,7 +5,7 @@ import rehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import 'katex/dist/katex.min.css';
-import { Copy, Check, ShieldCheck } from 'lucide-react';
+import { Copy, Check } from 'lucide-react';
 import { AudioPlayer } from './AudioPlayer';
 import { ToolCallCard } from './ToolCallCard';
 import { ResearchTimeline } from './ResearchTimeline';
@@ -14,8 +14,8 @@ import { XRayFooter } from './XRayFooter';
 import { SpeakMessageButton } from './SpeakMessageButton';
 import type { ChatMessage } from '../../types';
 import { stripThinkTags } from '../../lib/message-text';
-import { cafeApprovalsUrl } from '../../lib/cafe-approvals';
 import { WorkflowTree } from './WorkflowTree';
+import { ProposalLink } from './ProposalLink';
 
 interface Props {
   message: ChatMessage;
@@ -115,6 +115,12 @@ export function MessageBubble({ message, isLive = false }: Props) {
   const isUser = message.role === 'user';
 
   const cleanContent = useMemo(() => stripThinkTags(message.content), [message.content]);
+  const [proposalStatus, setProposalStatus] = useState(message.proposal?.status);
+  const nodes = message.workflow?.map((node) => !node.parent && message.proposal && proposalStatus ? {
+    ...node, status: proposalStatus === "pending" || proposalStatus === "approved" ? "waiting" as const : "done" as const,
+    result: ({ pending: "ينتظر قرار مدير المنصة", approved: "ينتظر تنفيذ الاقتراح", rejected: "المدير رفض الاقتراح",
+      executed: "تم تنفيذ الاقتراح", expired: "انتهت صلاحية الاقتراح" })[proposalStatus] ?? node.result,
+  } : node);
 
   // Build a ref→source lookup once per render. Memoized so the rehype plugin
   // identity stays stable until the source list actually changes.
@@ -155,7 +161,7 @@ export function MessageBubble({ message, isLive = false }: Props) {
   return (
     <div className="group mb-6">
       {message.showWorkflow && (isLive || !!message.workflow?.length) &&
-        <WorkflowTree nodes={message.workflow ?? []} isLive={isLive} />}
+        <WorkflowTree nodes={nodes ?? []} isLive={isLive} />}
       {/* Deep Research timeline (steps + status) */}
       {(message.isResearch || (message.researchTraces && message.researchTraces.length > 0)) && (
         <ResearchTimeline
@@ -194,13 +200,7 @@ export function MessageBubble({ message, isLive = false }: Props) {
       )}
 
       {/* Footer: copy + read aloud + x-ray */}
-      {message.proposal && (() => {
-        const href = cafeApprovalsUrl(message.proposal.proposal_id);
-        return href && <a href={href} target="_blank" rel="noopener noreferrer"
-          className="mt-2 inline-flex items-center gap-2 text-sm" style={{ color: 'var(--color-accent)' }}>
-          <ShieldCheck size={16} /> مراجعة الاقتراح
-        </a>;
-      })()}
+      {message.proposal && <ProposalLink receipt={message.proposal} onStatus={setProposalStatus} />}
       <div className="flex items-center gap-2 mt-1.5">
         <CopyMessageButton content={cleanContent} />
         {!isUser && !isLive && (

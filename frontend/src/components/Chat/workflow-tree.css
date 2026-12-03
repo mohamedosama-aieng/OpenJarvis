@@ -52,6 +52,9 @@
 .workflow-branch[data-state="failed"] > .workflow-node > svg { color: var(--color-error, #ca3c4d); }
 .workflow-branch[data-state="waiting"] > .workflow-node > svg { color: var(--color-warning, #aa741a); }
 .workflow-connecting { padding: 6px 6px 12px; }
+.workflow-proposal { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-block: 8px; font-size: .82rem; }
+.workflow-proposal a { display: inline-flex; gap: 6px; align-items: center; color: var(--color-accent); text-decoration: underline; }
+.workflow-proposal span { color: var(--color-text-secondary); }
 @media (prefers-reduced-motion: no-preference) {
   .workflow-branch[data-state="running"] > .workflow-node > svg { animation: workflow-spin 1.4s linear infinite; }
 }

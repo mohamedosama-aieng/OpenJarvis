@@ -212,6 +212,7 @@ export function InputArea() {
       timestamp: Date.now(),
       isResearch: deepResearch || undefined,
       showWorkflow: thinkingMode && !deepResearch && cafeWorkflowEnabled,
+      workflowId: !deepResearch && cafeWorkflowEnabled ? crypto.randomUUID() : undefined,
     };
     addMessage(convId, assistantMsg);
 
@@ -380,11 +381,11 @@ export function InputArea() {
             break;
           }
         }
-      } else if (cafeWorkflowEnabled) {
+      } else if (assistantMsg.workflowId) {
         const nodes = new Map<string, WorkflowNode>();
         const update = useAppStore.getState().updateWorkflowMessage;
         try {
-          for await (const event of streamCafeWorkflow(convId, crypto.randomUUID(), apiMessages, controller.signal)) {
+          for await (const event of streamCafeWorkflow(convId, assistantMsg.workflowId, apiMessages, controller.signal)) {
             if (event.type === 'workflow') {
               nodes.set(event.node.id, event.node);
               update(convId, assistantMsg.id, { workflow: [...nodes.values()] });
@@ -395,7 +396,10 @@ export function InputArea() {
               setStreamState({ content: accumulatedContent, phase: '' });
               updateLastAssistant(convId, accumulatedContent);
             } else if (event.type === 'error') {
+              update(convId, assistantMsg.id, { workflowComplete: true });
               throw new Error(event.error);
+            } else if (event.type === 'done') {
+              update(convId, assistantMsg.id, { workflowComplete: true });
             }
           }
         } finally {

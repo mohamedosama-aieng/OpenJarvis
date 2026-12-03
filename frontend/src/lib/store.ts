@@ -194,7 +194,7 @@ interface AppState {
   loadMessages: (conversationId: string | null) => void;
   addMessage: (conversationId: string, message: ChatMessage) => void;
   updateWorkflowMessage: (conversationId: string, messageId: string,
-    patch: Pick<ChatMessage, 'workflow' | 'proposal'>) => void;
+    patch: Partial<Pick<ChatMessage, 'workflow' | 'proposal' | 'content' | 'workflowComplete'>>) => void;
   updateLastAssistant: (
     conversationId: string,
     content: string,

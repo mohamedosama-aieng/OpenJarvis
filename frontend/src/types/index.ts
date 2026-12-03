@@ -142,6 +142,8 @@ export interface ChatMessage {
   telemetry?: MessageTelemetry;
   audio?: { url: string };
   workflow?: WorkflowNode[];
+  workflowId?: string;
+  workflowComplete?: boolean;
   showWorkflow?: boolean;
   proposal?: ProposalReceipt;
 }

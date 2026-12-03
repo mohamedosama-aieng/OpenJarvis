@@ -8,6 +8,7 @@ import { shouldAutoplayFinishedReply, useTtsStore } from '../../lib/tts';
 import { stripThinkTags } from '../../lib/message-text';
 import { Sparkles, PanelRightOpen, PanelRightClose, Database, MessageSquare, X } from 'lucide-react';
 import { listConnectors } from '../../lib/connectors-api';
+import type { ChatMessage, ProposalReceipt, WorkflowNode } from '../../types';
 
 function getGreeting(): string {
   const hour = new Date().getHours();
@@ -20,6 +21,41 @@ export function ChatArea() {
   const activeId = useAppStore((s) => s.activeId);
   const messages = useAppStore((s) => s.messages);
   const streamState = useAppStore((s) => s.streamState);
+  const unfinished = messages.filter((message) => message.workflowId && !message.workflowComplete)
+    .map(({ id, workflowId }) => id + ':' + workflowId).join(',');
+  useEffect(() => {
+    if (!activeId || !unfinished || streamState.isStreaming) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    const fetchEvents = async () => {
+      let pending = false;
+      await Promise.all(unfinished.split(',').map(async (item) => {
+        const [messageId, workflowId] = item.split(':');
+        try {
+          const response = await fetch('/assistant/workflows/' + workflowId, { signal: controller.signal, cache: 'no-store' });
+          if (!response.ok) return;
+          const { events } = await response.json() as { events: Array<{
+            type: string; node?: WorkflowNode; receipt?: ProposalReceipt; text?: string; error?: string;
+          }> };
+          if (controller.signal.aborted) return;
+          const nodes = new Map<string, WorkflowNode>();
+          const patch: Partial<ChatMessage> = {};
+          for (const event of events) {
+            if (event.type === 'workflow' && event.node) nodes.set(event.node.id, event.node);
+            if (event.type === 'proposal' && event.receipt) patch.proposal = event.receipt;
+            if (event.type === 'delta') patch.content = (patch.content || '') + (event.text || '');
+            if (event.type === 'error') patch.content ||= event.error;
+            if (event.type === 'done' || event.type === 'error') patch.workflowComplete = true;
+          }
+          pending ||= !patch.workflowComplete;
+          useAppStore.getState().updateWorkflowMessage(activeId, messageId, { ...patch, workflow: [...nodes.values()] });
+        } catch { pending = true; }
+      }));
+      if (pending && !controller.signal.aborted) timer = setTimeout(fetchEvents, 3000);
+    };
+    void fetchEvents();
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [activeId, unfinished, streamState.isStreaming]);
   const systemPanelOpen = useAppStore((s) => s.systemPanelOpen);
   const toggleSystemPanel = useAppStore((s) => s.toggleSystemPanel);
   const navigate = useNavigate();

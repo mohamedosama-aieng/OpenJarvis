@@ -189,7 +189,11 @@ export function InputArea() {
     const controller = new AbortController();
     abortRef.current = controller;
     const workflowId = !deepResearch && cafeWorkflowEnabled ? crypto.randomUUID() : undefined;
-    const apiMessages = [...useAppStore.getState().messages
+    const chatMessages = useAppStore.getState().messages;
+    const lastMessage = chatMessages.at(-1);
+    const previousWorkflowId = lastMessage?.role === 'assistant' && lastMessage.workflowComplete
+      ? lastMessage.workflowId : undefined;
+    const apiMessages = [...chatMessages
       .filter((message) => !workflowId || message.role !== 'assistant' ||
         message.content !== 'Error: سجّل الدخول بحساب مدير المنصة.')
       .map((message) => ({ role: message.role, content: message.content })), { role: 'user', content }];
@@ -197,7 +201,7 @@ export function InputArea() {
     if (workflowId) {
       setConnecting(true);
       try {
-        workflow = await connectCafeWorkflow(convId, workflowId, apiMessages, controller.signal);
+        workflow = await connectCafeWorkflow(convId, workflowId, apiMessages, controller.signal, previousWorkflowId);
         setNeedsCafeSession(false);
       } catch (error) {
         abortRef.current = null;

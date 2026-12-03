@@ -67,11 +67,13 @@ export class CafeSessionError extends Error {
 
 export async function connectCafeWorkflow(
   conversationId: string, workflowId: string, messages: ChatRequest['messages'], signal: AbortSignal,
+  previousWorkflowId?: string,
 ) {
   const response = await fetch('/assistant', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
-    body: JSON.stringify({ agent: 'jarvis', conversationId, workflowId,
-      messages: messages.filter(({ content }) => !!content.trim()).slice(-24) }),
+    body: JSON.stringify({ agent: 'jarvis', conversationId, workflowId, previousWorkflowId,
+      messages: messages.filter(({ content }) => !!content.trim()).slice(-24).map((message) =>
+        message.role === 'assistant' ? { ...message, content: message.content.slice(0, 8000) } : message) }),
   });
   if (response.status === 401 || response.status === 403) throw new CafeSessionError();
   if (!response.ok || !response.body) {

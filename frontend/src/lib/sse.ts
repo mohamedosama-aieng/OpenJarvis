@@ -59,7 +59,13 @@ export async function* streamChat(
   }
 }
 
-export async function* streamCafeWorkflow(
+export class CafeSessionError extends Error {
+  constructor() {
+    super('سجّل الدخول بحساب مدير المنصة.');
+  }
+}
+
+export async function connectCafeWorkflow(
   conversationId: string, workflowId: string, messages: ChatRequest['messages'], signal: AbortSignal,
 ) {
   const response = await fetch('/assistant', {
@@ -67,17 +73,23 @@ export async function* streamCafeWorkflow(
     body: JSON.stringify({ agent: 'jarvis', conversationId, workflowId,
       messages: messages.filter(({ content }) => !!content.trim()).slice(-24) }),
   });
+  if (response.status === 401 || response.status === 403) throw new CafeSessionError();
   if (!response.ok || !response.body) {
     const body = await response.json().catch(() => null);
     throw new Error(body?.error || 'تعذّر بدء التنفيذ.');
   }
-  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  return readCafeWorkflow(response.body);
+}
+
+async function* readCafeWorkflow(body: ReadableStream<Uint8Array>) {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
   let buffer = '';
   try {
     while (true) {
       const { done, value } = await reader.read();
       if (done) return;
-      buffer += value;
+      buffer += decoder.decode(value, { stream: true });
       const frames = buffer.split('\n\n');
       buffer = frames.pop() || '';
       for (const frame of frames) {

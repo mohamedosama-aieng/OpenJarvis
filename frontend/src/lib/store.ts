@@ -188,7 +188,7 @@ interface AppState {
   // Actions: conversations
   loadConversations: () => void;
   importOverlayConversation: () => Promise<void>;
-  createConversation: (model?: string) => string;
+  createConversation: (model?: string, id?: string) => string;
   selectConversation: (id: string) => void;
   deleteConversation: (id: string) => void;
   loadMessages: (conversationId: string | null) => void;
@@ -352,10 +352,10 @@ export const useAppStore = create<AppState>((set, get) => {
       }
     },
 
-    createConversation: (model?: string) => {
+    createConversation: (model?: string, id = generateId()) => {
       const store = loadConversations();
       const conv: Conversation = {
-        id: generateId(),
+        id,
         title: 'New chat',
         createdAt: Date.now(),
         updatedAt: Date.now(),

@@ -1,9 +1,9 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
-import { Send, Square, Paperclip, Search, GitBranch } from 'lucide-react';
+import { Send, Square, Paperclip, Search, GitBranch, LogIn } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAppStore, generateId } from '../../lib/store';
-import { streamCafeWorkflow, streamChat, streamResearch } from '../../lib/sse';
-import { cafeWorkflowEnabled } from '../../lib/cafe-approvals';
+import { CafeSessionError, connectCafeWorkflow, streamChat, streamResearch } from '../../lib/sse';
+import { cafeConsoleUrl, cafeWorkflowEnabled } from '../../lib/cafe-approvals';
 import { fetchSavings } from '../../lib/api';
 import { listConnectors, getSyncStatus } from '../../lib/connectors-api';
 import { serializeToolCallArguments } from '../../lib/tool-call';
@@ -84,6 +84,8 @@ function useResearchCorpusSync(enabled: boolean): {
 
 export function InputArea() {
   const [input, setInput] = useState('');
+  const [connecting, setConnecting] = useState(false);
+  const [needsCafeSession, setNeedsCafeSession] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -177,19 +179,41 @@ export function InputArea() {
 
   const sendMessage = useCallback(async () => {
     const content = input.trim();
-    if (!content || streamState.isStreaming) return;
+    if (!content || streamState.isStreaming || abortRef.current) return;
     if (!selectedModel) {
       toast.error('Pick a model first (⌘K)');
       return;
     }
 
-    setInput('');
-
-    let convId = activeId;
-    if (!convId) {
-      convId = createConversation(selectedModel);
+    const convId = activeId ?? generateId();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const workflowId = !deepResearch && cafeWorkflowEnabled ? crypto.randomUUID() : undefined;
+    const apiMessages = [...useAppStore.getState().messages
+      .filter((message) => !workflowId || message.role !== 'assistant' ||
+        message.content !== 'Error: سجّل الدخول بحساب مدير المنصة.')
+      .map((message) => ({ role: message.role, content: message.content })), { role: 'user', content }];
+    let workflow: Awaited<ReturnType<typeof connectCafeWorkflow>> | undefined;
+    if (workflowId) {
+      setConnecting(true);
+      try {
+        workflow = await connectCafeWorkflow(convId, workflowId, apiMessages, controller.signal);
+        setNeedsCafeSession(false);
+      } catch (error) {
+        abortRef.current = null;
+        if (error instanceof CafeSessionError) {
+          setNeedsCafeSession(true);
+        } else {
+          toast.error(error instanceof Error ? error.message : 'تعذّر بدء التنفيذ.');
+        }
+        return;
+      } finally {
+        setConnecting(false);
+      }
     }
 
+    setInput('');
+    if (!activeId) createConversation(selectedModel, convId);
     const userMsg: ChatMessage = {
       id: generateId(),
       role: 'user',
@@ -198,13 +222,6 @@ export function InputArea() {
     };
     addMessage(convId, userMsg);
 
-    // Build API messages before adding assistant placeholder
-    const currentMessages = useAppStore.getState().messages;
-    const apiMessages = currentMessages.map((m) => ({
-      role: m.role,
-      content: m.content,
-    }));
-
     const assistantMsg: ChatMessage = {
       id: generateId(),
       role: 'assistant',
@@ -212,7 +229,7 @@ export function InputArea() {
       timestamp: Date.now(),
       isResearch: deepResearch || undefined,
       showWorkflow: thinkingMode && !deepResearch && cafeWorkflowEnabled,
-      workflowId: !deepResearch && cafeWorkflowEnabled ? crypto.randomUUID() : undefined,
+      workflowId,
     };
     addMessage(convId, assistantMsg);
 
@@ -222,9 +239,6 @@ export function InputArea() {
       setStreamState({ elapsedMs: Date.now() - startTime });
     }, 100);
     timerRef.current = timer;
-
-    const controller = new AbortController();
-    abortRef.current = controller;
 
     let accumulatedContent = '';
     let usage: TokenUsage | undefined;
@@ -381,11 +395,11 @@ export function InputArea() {
             break;
           }
         }
-      } else if (assistantMsg.workflowId) {
+      } else if (workflow) {
         const nodes = new Map<string, WorkflowNode>();
         const update = useAppStore.getState().updateWorkflowMessage;
         try {
-          for await (const event of streamCafeWorkflow(convId, assistantMsg.workflowId, apiMessages, controller.signal)) {
+          for await (const event of workflow) {
             if (event.type === 'workflow') {
               nodes.set(event.node.id, event.node);
               update(convId, assistantMsg.id, { workflow: [...nodes.values()] });
@@ -589,6 +603,16 @@ export function InputArea() {
 
   return (
     <div className="px-4 pb-4 pt-2" style={{ maxWidth: 'var(--chat-max-width)', margin: '0 auto', width: '100%' }}>
+      {needsCafeSession && !deepResearch && (
+        <div dir="rtl" role="status" className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm"
+          style={{ background: 'var(--color-bg-secondary)', borderColor: 'var(--color-border)', color: 'var(--color-text)' }}>
+          <span>سجّل الدخول بحساب مدير المنصة، ثم ارجع لإرسال رسالتك.</span>
+          <a href={cafeConsoleUrl()} target="_blank" rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 underline" style={{ color: 'var(--color-accent)' }}>
+            <LogIn size={15} aria-hidden="true" /> تسجيل الدخول
+          </a>
+        </div>
+      )}
       <div className="mb-2 flex flex-col gap-1">
         <div className="flex items-center gap-2">
           {cafeWorkflowEnabled && <button type="button" className="thinking-toggle"
@@ -645,7 +669,7 @@ export function InputArea() {
           rows={1}
           className="flex-1 bg-transparent outline-none resize-none text-sm leading-relaxed"
           style={{ color: 'var(--color-text)', maxHeight: '200px' }}
-          disabled={streamState.isStreaming || modelLoading}
+          disabled={connecting || streamState.isStreaming || modelLoading}
         />
         {isCurrentChatStreaming ? (
           <button
@@ -666,7 +690,7 @@ export function InputArea() {
             />
             <button
               onClick={sendMessage}
-              disabled={streamState.isStreaming || !input.trim() || modelLoading || !selectedModel}
+              disabled={connecting || streamState.isStreaming || !input.trim() || modelLoading || !selectedModel}
               title={selectedModel ? 'Send message' : 'Pick a model first (⌘K)'}
               className="p-2 rounded-xl transition-colors shrink-0 cursor-pointer disabled:opacity-30 disabled:cursor-default"
               style={{

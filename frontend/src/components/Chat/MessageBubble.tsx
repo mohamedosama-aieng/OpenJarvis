@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { type Components } from 'react-markdown';
 import rehypeHighlight from 'rehype-highlight';
 import rehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
@@ -46,6 +46,34 @@ const autoDirComponents = Object.fromEntries(
     ({ node: _node, ...props }: any) => <Tag dir="auto" {...props} />,
   ]),
 );
+
+const statusTones = new Map([
+  ['نشط', 'active'], ['Active', 'active'],
+  ['تجربة', 'trial'], ['Trial', 'trial'],
+  ['موقوف', 'suspended'], ['Suspended', 'suspended'],
+  ['معطّل', 'suspended'], ['Deactivated', 'suspended'],
+  ['بانتظار التفعيل', 'pending'], ['Pending activation', 'pending'],
+]);
+
+const MarkdownTable: Components['table'] = ({ node: _node, children, ...props }) => {
+  const firstLetter = getTextContent(children).match(/\p{L}/u)?.[0] ?? '';
+  const rtl = /\p{Script=Arabic}/u.test(firstLetter);
+  return (
+    <div className="markdown-table-wrap" dir={rtl ? 'rtl' : 'ltr'} tabIndex={0}
+      role="region" aria-label={rtl ? 'جدول الرد' : 'Response table'}>
+      <table {...props}>{children}</table>
+    </div>
+  );
+};
+
+const MarkdownCell: Components['td'] = ({ node: _node, children, ...props }) => {
+  const tone = typeof children === 'string' ? statusTones.get(children.trim()) : undefined;
+  return (
+    <td dir="auto" {...props}>
+      {tone ? <span className="markdown-status" data-tone={tone}>{children}</span> : children}
+    </td>
+  );
+};
 
 function CodeBlockPre({ children, ...props }: any) {
   const [copied, setCopied] = useState(false);
@@ -185,18 +213,15 @@ export function MessageBubble({ message, isLive = false }: Props) {
 
       {/* Assistant message */}
       {cleanContent && (
-        <div className="prose max-w-none">
+        <div className="prose chat-response max-w-none">
           <ReactMarkdown
             remarkPlugins={[remarkGfm, remarkMath]}
             rehypePlugins={rehypePlugins}
             components={{
               ...autoDirComponents,
               pre: CodeBlockPre,
-              table: ({ node: _node, children, ...props }: any) => (
-                <div className="markdown-table-wrap" dir="rtl">
-                  <table {...props}>{children}</table>
-                </div>
-              ),
+              table: MarkdownTable,
+              td: MarkdownCell,
             }}
           >
             {cleanContent}

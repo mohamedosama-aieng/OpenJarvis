@@ -345,11 +345,36 @@
   .prose h2 { font-size: 1.2em; }
   .prose h3 { font-size: 1.075em; }
 
-  .prose .markdown-table-wrap {
+  .chat-response {
+    font-size: 0.9375rem;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+  }
+
+  .chat-response :is(h1, h2, h3, h4) {
+    font-weight: 650;
+    letter-spacing: 0;
+  }
+
+  .chat-response > :first-child { margin-block-start: 0; }
+  .chat-response strong { font-weight: 650; }
+  .chat-response ul { list-style-type: disc; }
+  .chat-response ol { list-style-type: decimal; }
+  .chat-response :not(pre) > code { unicode-bidi: isolate; }
+
+  .chat-response .markdown-table-wrap {
     max-width: 100%;
-    overflow-x: auto;
-    overscroll-behavior-inline: contain;
-    margin: 0.75em 0;
+    max-height: min(24rem, 55dvh);
+    overflow: auto;
+    margin-block: 0.875rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  .chat-response .markdown-table-wrap:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 3px;
   }
 
   .prose table {
@@ -369,6 +394,43 @@
     background: var(--color-bg-secondary);
     font-weight: 600;
   }
+
+  .chat-response table { border-collapse: separate; border-spacing: 0; }
+
+  .chat-response :is(th, td) {
+    border: 0;
+    border-block-end: 1px solid var(--color-border);
+    padding: 0.55rem 0.75rem;
+    vertical-align: middle;
+  }
+
+  .chat-response th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    background: color-mix(in srgb, var(--color-surface), var(--color-accent) 9%);
+  }
+
+  .chat-response tbody tr:nth-child(even) { background: var(--color-bg-secondary); }
+  .chat-response tbody tr:last-child td { border-block-end: 0; }
+  .chat-response [dir="rtl"] table :is(th, td) { text-align: right; }
+  .chat-response [dir="ltr"] table :is(th, td) { text-align: left; }
+
+  .markdown-status {
+    --status-color: var(--color-accent-hover);
+    display: inline-block;
+    padding: 0.125rem 0.5rem;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--color-surface), var(--status-color) 12%);
+    color: color-mix(in srgb, var(--color-text), var(--status-color) 67%);
+    font-size: 0.9em;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .markdown-status[data-tone="active"] { --status-color: var(--color-success); }
+  .markdown-status[data-tone="suspended"] { --status-color: var(--color-error); }
+  .markdown-status[data-tone="pending"] { --status-color: var(--color-warning); }
 
   .prose a {
     color: var(--color-accent);

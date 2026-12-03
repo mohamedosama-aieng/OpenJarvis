@@ -51,5 +51,15 @@ describe('message text direction', () => {
     expect(html).toContain('<th dir="auto">Name</th>');
     expect(html).toContain('<td dir="auto">محتوى</td>');
     expect(html).toContain('<td dir="auto">English</td>');
+    expect(html).toContain('class="markdown-table-wrap" dir="rtl"');
+  });
+
+  it('keeps English table layout left to right and identifies status labels', () => {
+    const html = render({
+      role: 'assistant',
+      content: '| Café | Status |\n| --- | --- |\n| قهوة | Suspended |',
+    });
+    expect(html).toContain('class="markdown-table-wrap" dir="ltr"');
+    expect(html).toContain('data-tone="suspended">Suspended</span>');
   });
 });

@@ -89,7 +89,8 @@ export default defineConfig({
         rewrite: (path) => /^\/assistant\/(proposals|workflows)\//.test(path)
           ? path.replace('/assistant/', '/api/admin/') : '/api/admin/assistant',
         configure: (proxy) => {
-          proxy.on('proxyReq', (request) => {
+          proxy.on('proxyReq', (request, incoming) => {
+            if (incoming.method === 'POST' && /^\/(assistant|api\/admin)\/proposals\//.test(incoming.url ?? '')) return;
             request.setHeader('Origin', 'http://localhost:3001');
             if (adminToken) request.setHeader('Authorization', 'Bearer ' + adminToken);
           });

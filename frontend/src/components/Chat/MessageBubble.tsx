@@ -20,6 +20,7 @@ import { ProposalLink } from './ProposalLink';
 interface Props {
   message: ChatMessage;
   isLive?: boolean;
+  onReviewPlan?: () => void;
 }
 
 function getTextContent(node: any): string {
@@ -139,13 +140,13 @@ function CopyMessageButton({ content }: { content: string }) {
   );
 }
 
-export function MessageBubble({ message, isLive = false }: Props) {
+export function MessageBubble({ message, isLive = false, onReviewPlan }: Props) {
   const isUser = message.role === 'user';
 
   const cleanContent = useMemo(() => stripThinkTags(message.content), [message.content]);
   const [proposalStatus, setProposalStatus] = useState(message.proposal?.status);
   const nodes = message.workflow?.map((node) => !node.parent && message.proposal && proposalStatus ? {
-    ...node, status: proposalStatus === "pending" || proposalStatus === "approved" ? "waiting" as const : "done" as const,
+    ...node, status: proposalStatus === "pending" || proposalStatus === "approved" ? "waiting" as const : proposalStatus === "executed" ? "done" as const : "failed" as const,
     result: ({ pending: "ينتظر قرار مدير المنصة", approved: "ينتظر تنفيذ الاقتراح", rejected: "المدير رفض الاقتراح",
       executed: "تم تنفيذ الاقتراح", expired: "انتهت صلاحية الاقتراح" })[proposalStatus] ?? node.result,
   } : node);
@@ -230,7 +231,7 @@ export function MessageBubble({ message, isLive = false }: Props) {
       )}
 
       {/* Footer: copy + read aloud + x-ray */}
-      {message.proposal && <ProposalLink receipt={message.proposal} onStatus={setProposalStatus} />}
+      {message.proposal && <ProposalLink receipt={message.proposal} onStatus={setProposalStatus} onReview={onReviewPlan} />}
       <div className="flex items-center gap-2 mt-1.5">
         <CopyMessageButton content={cleanContent} />
         {!isUser && !isLive && (

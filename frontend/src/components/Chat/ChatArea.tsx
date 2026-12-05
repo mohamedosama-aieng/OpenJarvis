@@ -2,6 +2,7 @@ import { useRef, useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router';
 import { MessageBubble } from './MessageBubble';
 import { InputArea } from './InputArea';
+import { PlanReviewPanel } from './PlanReviewPanel';
 import { StreamingDots } from './StreamingDots';
 import { useAppStore } from '../../lib/store';
 import { shouldAutoplayFinishedReply, useTtsStore } from '../../lib/tts';
@@ -21,6 +22,27 @@ export function ChatArea() {
   const activeId = useAppStore((s) => s.activeId);
   const messages = useAppStore((s) => s.messages);
   const streamState = useAppStore((s) => s.streamState);
+  const [selection, setSelection] = useState<{ chat: string | null; message: string | null }>();
+  const latestMessageWithProposal = messages[messages.map(({ proposal }) => !!proposal).lastIndexOf(true)];
+  const latestProposal = latestMessageWithProposal?.proposal;
+  const latestPending = latestProposal && ['pending', 'approved'].includes(latestProposal.status)
+    ? latestMessageWithProposal.id : undefined;
+  useEffect(() => {
+    setSelection((previous) => {
+      if (latestPending) return { chat: activeId, message: latestPending };
+      return previous?.chat === activeId ? previous : undefined;
+    });
+  }, [activeId, latestPending]);
+  const selectedMessage = selection?.chat === activeId ? selection?.message : undefined;
+  const selectedProposal = messages.find(({ id }) => id === selectedMessage)?.proposal;
+  const proposalId = selectedProposal?.proposal_id;
+  const syncPlanStatus = useCallback((status: string) => {
+    if (!activeId || !selectedMessage || !proposalId) return;
+    const message = useAppStore.getState().messages.find(({ id }) => id === selectedMessage);
+    if (message?.proposal?.proposal_id === proposalId && message.proposal.status !== status) {
+      useAppStore.getState().updateWorkflowMessage(activeId, selectedMessage, { proposal: { proposal_id: proposalId, status } });
+    }
+  }, [activeId, selectedMessage, proposalId]);
   const unfinished = messages.filter((message) => message.workflowId && !message.workflowComplete)
     .map(({ id, workflowId }) => id + ':' + workflowId).join(',');
   useEffect(() => {
@@ -169,7 +191,8 @@ export function ChatArea() {
   const PanelIcon = systemPanelOpen ? PanelRightClose : PanelRightOpen;
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="chat-with-plan">
+    <div className="flex flex-col h-full flex-1 min-w-0">
       {/* Toggle bar */}
       <div className="flex items-center justify-end px-3 py-1.5 shrink-0">
         <button
@@ -273,6 +296,7 @@ export function ChatArea() {
                   key={msg.id}
                   message={msg}
                   isLive={isLastAssistant && isCurrentChatStreaming}
+                  onReviewPlan={msg.proposal ? () => setSelection({ chat: activeId, message: msg.id }) : undefined}
                 />
               );
             })}
@@ -292,6 +316,9 @@ export function ChatArea() {
         )}
       </div>
       <InputArea />
+    </div>
+    {proposalId && <PlanReviewPanel key={proposalId} id={proposalId} onStatus={syncPlanStatus}
+      onClose={() => setSelection({ chat: activeId, message: null })} />}
     </div>
   );
 }

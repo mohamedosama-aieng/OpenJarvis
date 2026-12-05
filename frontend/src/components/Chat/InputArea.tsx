@@ -190,7 +190,7 @@ export function InputArea() {
     abortRef.current = controller;
     const workflowId = !deepResearch && cafeWorkflowEnabled ? crypto.randomUUID() : undefined;
     const chatMessages = useAppStore.getState().messages;
-    const lastMessage = chatMessages.at(-1);
+    const lastMessage = chatMessages[chatMessages.length - 1];
     const previousWorkflowId = lastMessage?.role === 'assistant' && lastMessage.workflowComplete
       ? lastMessage.workflowId : undefined;
     const apiMessages = [...chatMessages

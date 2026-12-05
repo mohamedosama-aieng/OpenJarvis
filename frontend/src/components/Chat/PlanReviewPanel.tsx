@@ -7,9 +7,11 @@ import './plan-review.css';
 type Review = {
   status: string;
   expires_at?: string;
+  executed_at?: string;
   plan: {
     title: string;
     scope: string;
+    target: { title: string; lines: string[] }[];
     steps: string[];
     summary: string[];
     sections: { title: string; items: { title: string; lines: string[] }[] }[];
@@ -88,10 +90,12 @@ export function PlanReviewPanel({ id, onClose, onStatus }: {
       {review && <>
         <h3>{review.plan.title}</h3>
         <p className="chat-plan-meta">{review.plan.scope}</p>
+        {review.plan.target.map((item) => <p className="chat-plan-meta" key={item.title}>{item.title} · <bdi>{item.lines.join(' · ')}</bdi></p>)}
         <p className="chat-plan-state" role="status" data-status={status}>
           {decision === 'confirm' ? 'جاري تنفيذ الخطة…' : decision === 'reject' ? 'جاري تسجيل الرفض…' : proposalStates[review.status]}
         </p>
         {review.expires_at && mayConfirm && <p className="chat-plan-meta">آخر موعد للتنفيذ {new Date(review.expires_at).toLocaleString('ar-AE', { timeZone: 'Asia/Dubai', dateStyle: 'medium', timeStyle: 'short' })} بتوقيت دبي</p>}
+        {review.executed_at && status === 'executed' && <p className="chat-plan-meta">تم التنفيذ {new Date(review.executed_at).toLocaleString('ar-AE', { timeZone: 'Asia/Dubai', dateStyle: 'medium', timeStyle: 'short' })} بتوقيت دبي</p>}
         {review.plan.summary.length > 0 && <ul className="chat-plan-summary">{review.plan.summary.map((item) => <li key={item}>{item}</li>)}</ul>}
         <h4>خطوات التنفيذ</h4>
         <ol>{review.plan.steps.map((step) => <li key={step}>{step}</li>)}</ol>

@@ -40,7 +40,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
-        navigateFallbackDenylist: [/^\/v1\//, /^\/health/, /^\/dashboard/, /^\/api\//],
+        navigateFallbackDenylist: [/^\/v1\//, /^\/health/, /^\/dashboard/, /^\/api\//, /^\/assistant(?:\/|$)/],
       },
     }),
   ],
@@ -90,7 +90,7 @@ export default defineConfig({
           ? path.replace('/assistant/', '/api/admin/') : '/api/admin/assistant',
         configure: (proxy) => {
           proxy.on('proxyReq', (request, incoming) => {
-            if (incoming.method === 'POST' && /^\/(assistant|api\/admin)\/proposals\//.test(incoming.url ?? '')) return;
+            if (/^\/(assistant|api\/admin)\/proposals\//.test(incoming.url ?? '')) return;
             request.setHeader('Origin', 'http://localhost:3001');
             if (adminToken) request.setHeader('Authorization', 'Bearer ' + adminToken);
           });
